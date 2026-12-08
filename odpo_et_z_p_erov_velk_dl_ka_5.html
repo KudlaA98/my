@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Odpočet | ZŠ Přerov, Velká Dlážka 5</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- Konfigurace Tailwindu pro školní barvy -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        schoolRed: '#C8102E',
+                        schoolBlue: '#1D3A8A',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Tabulkové číslice, aby čísla při odpočtu neposkakovala */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Pozadí s fotkou školy */
+        .bg-school-photo {
+            background-image: url('image_52e9c7.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        /* Čisté pozadí v barvách školy */
+        .bg-school-clean {
+            background: radial-gradient(circle at 20% 20%, #1D3A8A 0%, #0f172a 55%, #4c0519 100%);
+        }
+
+        /* Jemný pulz pro kartu sekund */
+        @keyframes tickPulse {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(200, 16, 46, 0.45);
+            }
+            40% {
+                transform: scale(1.025);
+                box-shadow: 0 0 24px 2px rgba(200, 16, 46, 0.35);
+            }
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(200, 16, 46, 0);
+            }
+        }
+
+        .animate-tick {
+            animation: tickPulse 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Plynulý přechod pro pozadí */
+        .bg-transition {
+            transition: background 0.5s ease, opacity 0.5s ease;
+        }
+    </style>
+</head>
+<body class="font-sans text-white min-h-screen overflow-x-hidden select-none bg-slate-950 relative">
+
+    <!-- Vrstva pozadí: Fotka školy -->
+    <div id="bgPhotoLayer" class="fixed inset-0 bg-school-photo bg-transition z-0">
+        <!-- Tmavý gradientní překryv + jemné rozmazání pro maximální čitelnost -->
+        <div class="absolute inset-0 bg-gradient-to-br from-slate-950/80 via-schoolBlue/45 to-slate-950/85 backdrop-blur-[4px]"></div>
+    </div>
+
+    <!-- Vrstva pozadí: Čisté školní pozadí (skryté ve výchozím stavu) -->
+    <div id="bgCleanLayer" class="fixed inset-0 bg-school-clean bg-transition opacity-0 pointer-events-none z-0 overflow-hidden">
+        <!-- Jemný vodoznak loga v pozadí -->
+        <div class="absolute inset-0 flex items-center justify-center opacity-[0.06] pointer-events-none">
+            <img src="image_52e9ff.png" alt="" class="w-[75vw] max-w-3xl object-contain filter invert" onerror="this.style.display='none'">
+        </div>
+    </div>
+
+    <!-- Plátno pro konfety (zobrazí se po skončení odpočtu nebo v náhledu) -->
+    <canvas id="confettiCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-30 hidden"></canvas>
+
+    <!-- Plovoucí ovládací lišta v pravém horním rohu -->
+    <nav aria-label="Ovládání zobrazení" class="fixed top-4 right-4 z-40 flex flex-wrap items-center justify-end gap-2">
+        <!-- Přepínač pozadí -->
+        <button id="toggleBgBtn" type="button"
+            class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-900/90 active:scale-95 text-white/90 hover:text-white text-xs sm:text-sm font-medium border border-white/15 backdrop-blur-md shadow-lg transition cursor-pointer"
+            title="Přepnout pozadí">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-schoolRed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                <circle cx="9" cy="9" r="2"/>
+                <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+            </svg>
+            <span id="toggleBgLabel">Čisté pozadí</span>
+        </button>
+
+        <!-- Náhled konce / Reset -->
+        <button id="previewFinishBtn" type="button"
+            class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-900/90 active:scale-95 text-white/90 hover:text-white text-xs sm:text-sm font-medium border border-white/15 backdrop-blur-md shadow-lg transition cursor-pointer"
+            title="Náhled oslavy konce odpočtu">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5.8 11.3 2 22l10.7-3.79"/>
+                <path d="M4 3h.01"/>
+                <path d="M22 8h.01"/>
+                <path d="M15 2h.01"/>
+                <path d="M22 20h.01"/>
+                <path d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"/>
+                <path d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17"/>
+                <path d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7"/>
+                <path d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z"/>
+            </svg>
+            <span id="previewFinishLabel">Náhled konce</span>
+        </button>
+
+        <!-- Celá obrazovka -->
+        <button id="fullscreenBtn" type="button"
+            class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-900/90 active:scale-95 text-white/90 hover:text-white text-xs sm:text-sm font-medium border border-white/15 backdrop-blur-md shadow-lg transition cursor-pointer"
+            title="Přepnout režim celé obrazovky">
+            <svg id="fsEnterIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
+                <path d="M21 8V5a2 2 0 0 0-2-2h-3"/>
+                <path d="M3 16v3a2 2 0 0 0 2 2h3"/>
+                <path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+            </svg>
+            <svg id="fsExitIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 3v3a2 2 0 0 1-2 2H3"/>
+                <path d="M21 8h-3a2 2 0 0 1-2-2V3"/>
+                <path d="M3 16h3a2 2 0 0 1 2 2v3"/>
+                <path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
+            </svg>
+            <span id="fullscreenLabel" class="hidden sm:inline">Celá obrazovka</span>
+        </button>
+    </nav>
+
+    <!-- Hlavní obsah centrovaný na obrazovce -->
+    <main class="relative z-10 min-h-screen flex items-center justify-center p-4 sm:p-6 md:p-10 pt-20 sm:pt-16">
+        <section class="w-full max-w-4xl rounded-3xl bg-slate-950/65 backdrop-blur-xl border border-white/15 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.75)] overflow-hidden">
+            <!-- Horní barevný akcentní pruh v barvách školy -->
+            <div class="h-2 w-full bg-gradient-to-r from-schoolRed via-white/90 to-schoolBlue"></div>
+
+            <div class="p-6 sm:p-10 md:p-12 flex flex-col items-center text-center">
+                <!-- Logo školy v bílém kontrastním odznaku -->
+                <div class="mb-6 bg-white/95 px-6 py-3.5 rounded-2xl shadow-lg border border-white/60 inline-flex items-center justify-center">
+                    <img
+                        src="image_52e9ff.png"
+                        alt="Logo Základní škola Přerov, Velká Dlážka 5"
+                        class="h-16 sm:h-20 md:h-24 w-auto object-contain"
+                        onerror="this.onerror=null; this.src='https://placehold.co/240x100/ffffff/1D3A8A?text=Z%C5%A0+VD+P%C5%99erov';"
+                    >
+                </div>
+
+                <!-- Název školy -->
+                <p class="text-xs sm:text-sm md:text-base font-semibold uppercase tracking-[0.18em] text-blue-200/90 mb-2">
+                    Základní škola Přerov, Velká Dlážka 5
+                </p>
+
+                <!-- Upravitelný nadpis události -->
+                <div class="group relative inline-flex items-center justify-center gap-2 max-w-full mb-2">
+                    <h1 id="eventTitle"
+                        contenteditable="true"
+                        spellcheck="false"
+                        role="textbox"
+                        aria-label="Název události (kliknutím upravíte)"
+                        class="text-2xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white px-3 py-1 rounded-xl border border-transparent hover:border-white/25 focus:border-schoolRed focus:bg-white/10 focus:outline-none transition cursor-text"
+                    >Odpočet do 10. 12. 2026</h1>
+                    <button id="editTitleBtn" type="button" title="Upravit název události"
+                        class="p-2 rounded-lg text-white/40 group-hover:text-white/90 hover:bg-white/10 transition cursor-pointer shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                            <path d="m15 5 4 4"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Cílový termín -->
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm text-slate-200 mb-8 sm:mb-10">
+                    <span class="w-2 h-2 rounded-full bg-schoolRed animate-pulse"></span>
+                    <span>Cíl: <strong class="text-white font-semibold">10. prosince 2026 v 18:00</strong></span>
+                </div>
+
+                <!-- Hlavní mřížka odpočtu -->
+                <div id="countdownGrid" class="w-full grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5 mb-8">
+                    <!-- Dny -->
+                    <div class="rounded-2xl bg-slate-900/75 border border-white/10 p-5 sm:p-6 flex flex-col items-center justify-center shadow-inner relative overflow-hidden">
+                        <div class="absolute top-0 inset-x-0 h-1 bg-schoolBlue"></div>
+                        <span id="daysValue" class="text-5xl sm:text-6xl md:text-7xl font-black tracking-tight tabular-nums text-white leading-none mb-2">00</span>
+                        <span id="daysLabel" class="text-xs sm:text-sm font-semibold uppercase tracking-widest text-blue-200/80">dní</span>
+                    </div>
+
+                    <!-- Hodiny -->
+                    <div class="rounded-2xl bg-slate-900/75 border border-white/10 p-5 sm:p-6 flex flex-col items-center justify-center shadow-inner relative overflow-hidden">
+                        <div class="absolute top-0 inset-x-0 h-1 bg-schoolBlue"></div>
+                        <span id="hoursValue" class="text-5xl sm:text-6xl md:text-7xl font-black tracking-tight tabular-nums text-white leading-none mb-2">00</span>
+                        <span id="hoursLabel" class="text-xs sm:text-sm font-semibold uppercase tracking-widest text-blue-200/80">hodin</span>
+                    </div>
+
+                    <!-- Minuty -->
+                    <div class="rounded-2xl bg-slate-900/75 border border-white/10 p-5 sm:p-6 flex flex-col items-center justify-center shadow-inner relative overflow-hidden">
+                        <div class="absolute top-0 inset-x-0 h-1 bg-schoolRed/80"></div>
+                        <span id="minutesValue" class="text-5xl sm:text-6xl md:text-7xl font-black tracking-tight tabular-nums text-white leading-none mb-2">00</span>
+                        <span id="minutesLabel" class="text-xs sm:text-sm font-semibold uppercase tracking-widest text-red-200/80">minut</span>
+                    </div>
+
+                    <!-- Sekundy (s jemnou pulzující animací) -->
+                    <div id="secondsCard" class="rounded-2xl bg-gradient-to-b from-schoolRed/25 to-slate-900/85 border border-schoolRed/50 p-5 sm:p-6 flex flex-col items-center justify-center shadow-lg relative overflow-hidden">
+                        <div class="absolute top-0 inset-x-0 h-1 bg-schoolRed"></div>
+                        <span id="secondsValue" class="text-5xl sm:text-6xl md:text-7xl font-black tracking-tight tabular-nums text-white leading-none mb-2">00</span>
+                        <span id="secondsLabel" class="text-xs sm:text-sm font-semibold uppercase tracking-widest text-red-200">sekund</span>
+                    </div>
+                </div>
+
+                <!-- Oslavný stav po dosažení nuly (ve výchozím stavu skrytý) -->
+                <div id="finishedBanner" class="hidden w-full rounded-2xl bg-gradient-to-r from-schoolRed/30 via-slate-900/80 to-schoolBlue/30 border border-white/25 p-8 sm:p-10 mb-8 shadow-2xl">
+                    <div class="text-4xl sm:text-5xl mb-3" aria-hidden="true">🎉</div>
+                    <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-2">
+                        Čas vypršel! Je to tady!
+                    </h2>
+                    <p class="text-sm sm:text-base text-slate-200">
+                        10. prosince 2026 v 18:00 právě nastalo.
+                    </p>
+                </div>
+
+                <!-- Sekundární pilulka s celkovým počtem zbývajících sekund -->
+                <div id="totalSecondsPill" class="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-slate-900/80 border border-white/15 text-sm sm:text-base text-slate-200 shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-schoolRed shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    <span id="totalSecondsText" class="tabular-nums font-medium">Celkem zbývá 0 sekund</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Informační notifikace (místo alert()) -->
+    <div id="toastMessage" role="status" aria-live="polite"
+        class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 text-white text-sm font-medium border border-white/15 shadow-xl opacity-0 pointer-events-none transition-opacity duration-300">
+    </div>
+
+    <script>
+        /**
+         * Konfigurace cílového času: 10. 12. 2026 18:00:00 CET (+01:00)
+         */
+        const TARGET_DATE = new Date('2026-12-10T18:00:00+01:00').getTime();
+        const STORAGE_KEY_TITLE = 'zsvd_countdown_title_v1';
+        const DEFAULT_TITLE = 'Odpočet do 10. 12. 2026';
+
+        // DOM elementy
+        const daysValueEl = document.getElementById('daysValue');
+        const hoursValueEl = document.getElementById('hoursValue');
+        const minutesValueEl = document.getElementById('minutesValue');
+        const secondsValueEl = document.getElementById('secondsValue');
+
+        const daysLabelEl = document.getElementById('daysLabel');
+        const hoursLabelEl = document.getElementById('hoursLabel');
+        const minutesLabelEl = document.getElementById('minutesLabel');
+        const secondsLabelEl = document.getElementById('secondsLabel');
+
+        const secondsCardEl = document.getElementById('secondsCard');
+        const countdownGridEl = document.getElementById('countdownGrid');
+        const finishedBannerEl = document.getElementById('finishedBanner');
+        const totalSecondsPillEl = document.getElementById('totalSecondsPill');
+        const totalSecondsTextEl = document.getElementById('totalSecondsText');
+
+        const eventTitleEl = document.getElementById('eventTitle');
+        const editTitleBtn = document.getElementById('editTitleBtn');
+
+        const bgPhotoLayer = document.getElementById('bgPhotoLayer');
+        const bgCleanLayer = document.getElementById('bgCleanLayer');
+        const toggleBgBtn = document.getElementById('toggleBgBtn');
+        const toggleBgLabel = document.getElementById('toggleBgLabel');
+
+        const previewFinishBtn = document.getElementById('previewFinishBtn');
+        const previewFinishLabel = document.getElementById('previewFinishLabel');
+
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const fullscreenLabel = document.getElementById('fullscreenLabel');
+        const fsEnterIcon = document.getElementById('fsEnterIcon');
+        const fsExitIcon = document.getElementById('fsExitIcon');
+
+        const toastEl = document.getElementById('toastMessage');
+        const confettiCanvas = document.getElementById('confettiCanvas');
+
+        // Stav aplikace
+        let isCleanBackground = false;
+        let isPreviewFinished = false;
+        let lastDisplayedSecond = null;
+        let confettiRunning = false;
+        let confettiFrameId = null;
+        let toastTimeout = null;
+
+        /**
+         * Zobrazení krátké zprávy uživateli (náhrada za alert)
+         */
+        function showToast(message) {
+            toastEl.textContent = message;
+            toastEl.classList.remove('opacity-0');
+            toastEl.classList.add('opacity-100');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toastEl.classList.remove('opacity-100');
+                toastEl.classList.add('opacity-0');
+            }, 2400);
+        }
+
+        /**
+         * Správné české skloňování podle čísla
+         * @param {number} count - hodnota
+         * @param {string} one - tvar pro 1 (např. "den")
+         * @param {string} few - tvar pro 2–4 (např. "dny")
+         * @param {string} many - tvar pro 0 a 5+ (např. "dní")
+         */
+        function declineCzech(count, one, few, many) {
+            const abs = Math.abs(count);
+            if (abs === 1) return one;
+            if (abs >= 2 && abs <= 4) return few;
+            return many;
+        }
+
+        /**
+         * Formátování čísla s českými mezerami (např. 168 420)
+         */
+        function formatCzechNumber(num) {
+            return num.toLocaleString('cs-CZ');
+        }
+
+        /**
+         * Doplnění nuly zleva pro dvouciferné zobrazení
+         */
+        function padZero(num) {
+            return String(num).padStart(2, '0');
+        }
+
+        /**
+         * Načtení a uložení vlastního názvu události do localStorage
+         */
+        function initEditableTitle() {
+            try {
+                const savedTitle = localStorage.getItem(STORAGE_KEY_TITLE);
+                if (savedTitle && savedTitle.trim().length > 0) {
+                    eventTitleEl.textContent = savedTitle;
+                }
+            } catch (e) {
+                // localStorage nemusí být dostupný v některých režimech prohlížeče
+            }
+
+            editTitleBtn.addEventListener('click', () => {
+                eventTitleEl.focus();
+                // Vybrat celý text pro snadné přepsání
+                const range = document.createRange();
+                range.selectNodeContents(eventTitleEl);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+            });
+
+            eventTitleEl.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    eventTitleEl.blur();
+                }
+            });
+
+            eventTitleEl.addEventListener('blur', () => {
+                const cleanText = eventTitleEl.textContent.trim();
+                const finalTitle = cleanText.length > 0 ? cleanText : DEFAULT_TITLE;
+                eventTitleEl.textContent = finalTitle;
+                try {
+                    localStorage.setItem(STORAGE_KEY_TITLE, finalTitle);
+                } catch (e) {
+                    // Ignorovat chybu úložiště
+                }
+                showToast('Název události uložen');
+            });
+        }
+
+        /**
+         * Přepínání pozadí: Fotka školy vs. Čisté pozadí
+         */
+        toggleBgBtn.addEventListener('click', () => {
+            isCleanBackground = !isCleanBackground;
+            if (isCleanBackground) {
+                bgPhotoLayer.classList.add('opacity-0');
+                bgCleanLayer.classList.remove('opacity-0');
+                toggleBgLabel.textContent = 'Fotka školy';
+            } else {
+                bgPhotoLayer.classList.remove('opacity-0');
+                bgCleanLayer.classList.add('opacity-0');
+                toggleBgLabel.textContent = 'Čisté pozadí';
+            }
+        });
+
+        /**
+         * Přepínání režimu celé obrazovky
+         */
+        fullscreenBtn.addEventListener('click', async () => {
+            try {
+                if (!document.fullscreenElement) {
+                    await document.documentElement.requestFullscreen();
+                } else {
+                    await document.exitFullscreen();
+                }
+            } catch (err) {
+                showToast('Režim celé obrazovky není v tomto okně podporován.');
+            }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            const isFs = Boolean(document.fullscreenElement);
+            fsEnterIcon.classList.toggle('hidden', isFs);
+            fsExitIcon.classList.toggle('hidden', !isFs);
+            fullscreenLabel.textContent = isFs ? 'Ukončit' : 'Celá obrazovka';
+        });
+
+        /**
+         * Náhled konce odpočtu (konfety) / návrat na živý odpočet
+         */
+        previewFinishBtn.addEventListener('click', () => {
+            isPreviewFinished = !isPreviewFinished;
+            if (isPreviewFinished) {
+                previewFinishLabel.textContent = 'Zpět na odpočet';
+                showFinishedState();
+            } else {
+                previewFinishLabel.textContent = 'Náhled konce';
+                hideFinishedState();
+                updateCountdown();
+            }
+        });
+
+        /**
+         * Zobrazení oslavného stavu a spuštění konfet
+         */
+        function showFinishedState() {
+            countdownGridEl.classList.add('hidden');
+            totalSecondsPillEl.classList.add('hidden');
+            finishedBannerEl.classList.remove('hidden');
+            startConfetti();
+        }
+
+        /**
+         * Skrytí oslavného stavu a zastavení konfet
+         */
+        function hideFinishedState() {
+            countdownGridEl.classList.remove('hidden');
+            totalSecondsPillEl.classList.remove('hidden');
+            finishedBannerEl.classList.add('hidden');
+            stopConfetti();
+        }
+
+        /**
+         * Hlavní výpočet a aktualizace odpočtu
+         */
+        function updateCountdown() {
+            if (isPreviewFinished) return;
+
+            const now = Date.now();
+            const diffMs = TARGET_DATE - now;
+
+            if (diffMs <= 0) {
+                showFinishedState();
+                return;
+            }
+
+            // Celkový počet zbývajících sekund (zaokrouhleno nahoru, aby 0 nastala přesně v cílový čas)
+            const totalSeconds = Math.ceil(diffMs / 1000);
+
+            const days = Math.floor(totalSeconds / 86400);
+            const hours = Math.floor((totalSeconds % 86400) / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+
+            // Aktualizace čísel
+            daysValueEl.textContent = days >= 100 ? String(days) : padZero(days);
+            hoursValueEl.textContent = padZero(hours);
+            minutesValueEl.textContent = padZero(minutes);
+            secondsValueEl.textContent = padZero(seconds);
+
+            // Aktualizace českého skloňování
+            daysLabelEl.textContent = declineCzech(days, 'den', 'dny', 'dní');
+            hoursLabelEl.textContent = declineCzech(hours, 'hodina', 'hodiny', 'hodin');
+            minutesLabelEl.textContent = declineCzech(minutes, 'minuta', 'minuty', 'minut');
+            secondsLabelEl.textContent = declineCzech(seconds, 'sekunda', 'sekundy', 'sekund');
+
+            // Celkem zbývajících sekund
+            const verb = totalSeconds === 1 ? 'zbývá' : (totalSeconds >= 2 && totalSeconds <= 4 ? 'zbývají' : 'zbývá');
+            const secWord = declineCzech(totalSeconds, 'sekunda', 'sekundy', 'sekund');
+            totalSecondsTextEl.textContent = `Celkem ${verb} ${formatCzechNumber(totalSeconds)} ${secWord}`;
+
+            // Spuštění jemné pulzující animace při změně sekundy
+            if (lastDisplayedSecond !== seconds) {
+                lastDisplayedSecond = seconds;
+                secondsCardEl.classList.remove('animate-tick');
+                void secondsCardEl.offsetWidth; // Vynucení překreslení pro restart animace
+                secondsCardEl.classList.add('animate-tick');
+            }
+        }
+
+        /**
+         * HTML5 Canvas animace konfet ve školních barvách (červená, modrá, bílá)
+         */
+        const ctx = confettiCanvas.getContext('2d');
+        let particles = [];
+        const CONFETTI_COLORS = ['#C8102E', '#1D3A8A', '#FFFFFF', '#3B82F6', '#EF4444'];
+
+        function resizeCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function createParticles(count = 130) {
+            particles = [];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: Math.random() * confettiCanvas.height - confettiCanvas.height,
+                    w: Math.random() * 10 + 6,
+                    h: Math.random() * 6 + 4,
+                    color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+                    speedY: Math.random() * 2.5 + 1.8,
+                    speedX: Math.random() * 2 - 1,
+                    rotation: Math.random() * 360,
+                    rotationSpeed: Math.random() * 6 - 3,
+                    opacity: Math.random() * 0.4 + 0.6
+                });
+            }
+        }
+
+        function animateConfetti() {
+            if (!confettiRunning) return;
+
+            ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+            for (const p of particles) {
+                p.y += p.speedY;
+                p.x += p.speedX + Math.sin(p.y * 0.02) * 0.6;
+                p.rotation += p.rotationSpeed;
+
+                if (p.y > confettiCanvas.height + 20) {
+                    p.y = -20;
+                    p.x = Math.random() * confettiCanvas.width;
+                }
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rotation * Math.PI) / 180);
+                ctx.globalAlpha = p.opacity;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                ctx.restore();
+            }
+
+            confettiFrameId = requestAnimationFrame(animateConfetti);
+        }
+
+        function startConfetti() {
+            if (confettiRunning) return;
+            confettiRunning = true;
+            confettiCanvas.classList.remove('hidden');
+            resizeCanvas();
+            createParticles(140);
+            animateConfetti();
+        }
+
+        function stopConfetti() {
+            confettiRunning = false;
+            if (confettiFrameId) {
+                cancelAnimationFrame(confettiFrameId);
+                confettiFrameId = null;
+            }
+            ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            confettiCanvas.classList.add('hidden');
+        }
+
+        // Inicializace po načtení stránky
+        window.addEventListener('DOMContentLoaded', () => {
+            initEditableTitle();
+            updateCountdown();
+            // Aktualizace každých 250 ms zajišťuje přesný přechod sekundy bez zpoždění
+            setInterval(updateCountdown, 250);
+        });
+    </script>
+</body>
+</html>
